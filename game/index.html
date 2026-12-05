@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LexiChain — Link. Spell. Score.</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #101828; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #stage { width: 1280px; height: 720px; flex: none; position: relative; background: linear-gradient(160deg, #16213a 0%, #1b2a4a 55%, #14263f 100%); color: #f2f5fa; transform-origin: center center; overflow: hidden; }
+  #stage::before { content: ""; position: absolute; inset: 0; background: radial-gradient(600px 300px at 85% -10%, rgba(255, 196, 0, .16), transparent 60%), radial-gradient(500px 260px at -5% 110%, rgba(64, 224, 180, .12), transparent 60%); pointer-events: none; }
+
+  header { display: flex; align-items: center; gap: 18px; padding: 22px 36px 0; }
+  .logo { font-size: 40px; font-weight: 800; letter-spacing: .5px; }
+  .logo em { font-style: normal; color: #ffc400; }
+  .logo small { display: block; font-size: 14px; font-weight: 600; letter-spacing: 4px; color: #9fb3d1; text-transform: uppercase; margin-top: 2px; }
+  .clock { margin-left: auto; text-align: right; }
+  .clock .t { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .clock .t.low { color: #ff5d5d; }
+  .clock .lbl { font-size: 12px; letter-spacing: 3px; color: #9fb3d1; text-transform: uppercase; }
+  .scorebox { text-align: right; min-width: 130px; }
+  .scorebox .s { font-size: 44px; font-weight: 800; line-height: 1; color: #ffc400; font-variant-numeric: tabular-nums; }
+  .scorebox .lbl { font-size: 12px; letter-spacing: 3px; color: #9fb3d1; text-transform: uppercase; }
+  #timerbar { height: 8px; margin: 14px 36px 0; background: #26344d; border-radius: 4px; overflow: hidden; }
+  #timerfill { height: 100%; width: 100%; background: linear-gradient(90deg, #40e0b4, #ffc400); border-radius: 4px; transition: width .9s linear; }
+  #timerfill.low { background: #ff5d5d; }
+
+  #chainbar { display: flex; align-items: center; gap: 14px; padding: 16px 36px 0; min-height: 52px; }
+  #chainbadge { font-size: 20px; font-weight: 800; padding: 8px 16px; border-radius: 999px; background: #26344d; color: #9fb3d1; }
+  #chainbadge.hot { background: #ffc400; color: #16213a; }
+  #linkline { font-size: 19px; color: #c6d3e6; }
+  #linkline b { color: #ffc400; font-size: 22px; }
+  #wordcount { margin-left: auto; font-size: 17px; color: #9fb3d1; }
+  #wordcount b { color: #f2f5fa; font-size: 20px; }
+
+  #current { display: flex; gap: 10px; justify-content: center; padding: 18px 0 4px; min-height: 96px; }
+  .slot { width: 74px; height: 84px; border: 2px dashed #3a4c6b; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 44px; font-weight: 800; color: #f2f5fa; background: rgba(255,255,255,.03); }
+  .slot.filled { border-style: solid; border-color: #ffc400; background: #2a3a58; }
+  .slot.link { border-color: #40e0b4; background: #123f36; color: #40e0b4; }
+  #gain { text-align: center; font-size: 22px; font-weight: 800; color: #40e0b4; min-height: 30px; }
+  #message { text-align: center; font-size: 19px; min-height: 28px; color: #c6d3e6; }
+  #message.err { color: #ff8a8a; }
+  #message.ok { color: #40e0b4; }
+
+  #rack { display: flex; gap: 12px; justify-content: center; padding: 14px 0 6px; }
+  .tile { width: 78px; height: 88px; border-radius: 12px; border: none; cursor: pointer; font-size: 46px; font-weight: 800; color: #16213a; background: linear-gradient(180deg, #fff8dc, #ffd964); box-shadow: 0 4px 0 #b98d00, 0 6px 14px rgba(0,0,0,.35); font-family: inherit; position: relative; }
+  .tile small { position: absolute; right: 8px; bottom: 5px; font-size: 15px; font-weight: 700; color: #7a5c00; }
+  .tile.used { opacity: .28; box-shadow: none; transform: translateY(3px); }
+  .tile.linktile { background: linear-gradient(180deg, #c8ffe9, #40e0b4); box-shadow: 0 4px 0 #0d7a5c, 0 6px 14px rgba(0,0,0,.35); }
+  .tile.linktile small { color: #0d5c46; }
+  .tile:hover:not(.used) { transform: translateY(-3px); }
+
+  #actions { display: flex; gap: 12px; justify-content: center; padding: 10px 0 0; }
+  button.act { font-family: inherit; font-size: 19px; font-weight: 700; padding: 12px 26px; border-radius: 999px; border: none; cursor: pointer; background: #26344d; color: #f2f5fa; }
+  button.act.primary { background: #ffc400; color: #16213a; }
+  button.act:hover { filter: brightness(1.15); }
+  #hint { text-align: center; font-size: 15px; color: #8fa3c0; padding-top: 12px; }
+  #hint kbd { background: #26344d; border-radius: 5px; padding: 1px 7px; font-family: inherit; color: #dfe8f5; }
+
+  #history { position: absolute; right: 36px; top: 218px; width: 250px; }
+  #history h3 { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #9fb3d1; margin-bottom: 8px; }
+  #history ul { list-style: none; }
+  #history li { display: flex; justify-content: space-between; font-size: 19px; padding: 5px 0; border-bottom: 1px solid #26344d; }
+  #history li b { color: #ffc400; font-variant-numeric: tabular-nums; }
+  #history li .ch { color: #40e0b4; font-size: 15px; font-weight: 700; }
+  #history .empty { color: #5f738f; font-size: 16px; border: none; }
+
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(13, 22, 38, .95); z-index: 5; text-align: center; padding: 40px; }
+  .overlay.hidden { display: none; }
+  .overlay h1 { font-size: 64px; font-weight: 800; line-height: 1.05; }
+  .overlay h1 em { font-style: normal; color: #ffc400; }
+  .overlay .tag { font-size: 22px; color: #c6d3e6; margin: 14px 0 6px; max-width: 760px; line-height: 1.45; }
+  .rules { display: flex; gap: 14px; margin: 26px 0 8px; }
+  .rule { width: 250px; background: #1d2c49; border: 1px solid #33465f; border-radius: 14px; padding: 18px; text-align: left; }
+  .rule .n { font-size: 30px; }
+  .rule h4 { font-size: 19px; margin: 6px 0 4px; color: #ffc400; }
+  .rule p { font-size: 16px; line-height: 1.45; color: #c6d3e6; }
+  .bigbtn { font-family: inherit; margin-top: 26px; font-size: 26px; font-weight: 800; padding: 16px 54px; border-radius: 999px; border: none; cursor: pointer; background: #ffc400; color: #16213a; box-shadow: 0 5px 0 #b98d00; }
+  .bigbtn:hover { filter: brightness(1.1); }
+  .overlay .keys { margin-top: 18px; font-size: 15px; color: #8fa3c0; }
+  .overlay .keys kbd { background: #26344d; border-radius: 5px; padding: 1px 7px; color: #dfe8f5; }
+  #finalscore { font-size: 96px; font-weight: 800; color: #ffc400; line-height: 1; font-variant-numeric: tabular-nums; }
+  #finalstats { display: flex; gap: 16px; margin-top: 22px; }
+  #finalstats > div { text-align: center; background: #1d2c49; border: 1px solid #33465f; border-radius: 14px; padding: 16px 22px; min-width: 130px; }
+  #finalstats .v { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #finalstats .k { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #9fb3d1; margin-top: 2px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage">
+  <header>
+    <div class="logo">LEXI<em>CHAIN</em><small>Link &middot; Spell &middot; Score</small></div>
+    <div class="clock"><div class="t" id="clock">1:30</div><div class="lbl">Time left</div></div>
+    <div class="scorebox"><div class="s" id="score">0</div><div class="lbl">Score</div></div>
+  </header>
+  <div id="timerbar"><div id="timerfill"></div></div>
+
+  <div id="chainbar">
+    <div id="chainbadge">CHAIN &times;1</div>
+    <div id="linkline">Spell any word to start the chain.</div>
+    <div id="wordcount"><b id="wcount">0</b> words</div>
+  </div>
+
+  <div id="current"></div>
+  <div id="gain"></div>
+  <div id="message">Spell a word from the rack &mdash; 3 letters or more.</div>
+
+  <div id="rack"></div>
+  <div id="actions">
+    <button class="act primary" id="btn-submit">Submit &crarr;</button>
+    <button class="act" id="btn-clear">Clear</button>
+    <button class="act" id="btn-shuffle">Shuffle rack</button>
+    <button class="act" id="btn-newrack">New letters &minus;10</button>
+  </div>
+  <div id="hint">Click tiles or type &middot; <kbd>Enter</kbd> submit &middot; <kbd>Backspace</kbd> undo &middot; <kbd>Esc</kbd> clear</div>
+
+  <div id="history"><h3>Words found</h3><ul id="histlist"><li class="empty">No words yet &mdash; the chain starts with you.</li></ul></div>
+
+  <div class="overlay" id="title-screen">
+    <h1>LEXI<em>CHAIN</em></h1>
+    <p class="tag">A 90-second word race with one twist: every word must <b>link</b> to the last one. Ride the same link letter and your multiplier climbs.</p>
+    <div class="rules">
+      <div class="rule"><div class="n">&#128161;</div><h4>1 &middot; Spell it</h4><p>Click tiles or type to spell a real word, 3&ndash;7 letters, from your 7-letter rack.</p></div>
+      <div class="rule"><div class="n">&#128279;</div><h4>2 &middot; Link it</h4><p>From the second word on, share a letter with the previous word &mdash; that is your link.</p></div>
+      <div class="rule"><div class="n">&#128293;</div><h4>3 &middot; Ride it</h4><p>Keep the same link letter and the chain grows: &times;2, &times;3&hellip; up to &times;5. Used tiles refill, one always carrying a letter of your last word.</p></div>
+    </div>
+    <button class="bigbtn" id="btn-start">Play &mdash; 90 seconds</button>
+    <p class="keys">Type letters &middot; <kbd>Enter</kbd> to submit &middot; New letters cost 10 points and reset the chain</p>
+  </div>
+
+  <div class="overlay hidden" id="over-screen">
+    <h1>Time&rsquo;s up!</h1>
+    <div id="finalscore">0</div>
+    <div id="finalstats">
+      <div><div class="v" id="st-words">0</div><div class="k">Words</div></div>
+      <div><div class="v" id="st-best">&mdash;</div><div class="k">Best word</div></div>
+      <div><div class="v" id="st-chain">&times;1</div><div class="k">Longest chain</div></div>
+      <div><div class="v" id="st-acc">0%</div><div class="k">Accuracy</div></div>
+    </div>
+    <button class="bigbtn" id="btn-again">Play again</button>
+    <p class="keys">Tip: protect your link letter &mdash; a long chain beats a long word.</p>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
